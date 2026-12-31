@@ -195,7 +195,8 @@ class MainForm : Form
     Guid home;
     Size inner;   // Kept here because Windows reports a size of zero while minimized.
     Updater.Release update;
-    string updateNote = "";
+    string updateNote = "", checkSays = "Check for updates";
+    readonly Timer hourly = new Timer { Interval = 60 * 60 * 1000 };
 
     public MainForm(Store store)
     {
@@ -222,6 +223,8 @@ class MainForm : Form
         base.OnShown(e);
         watch.Start();
         CheckForUpdate(false);
+        hourly.Tick += (s, a) => { if (update == null) CheckForUpdate(false); };
+        hourly.Start();
     }
 
     // ---------- drawing ----------
@@ -294,7 +297,9 @@ class MainForm : Form
             side.Controls.Add(new FlatButton("Close everything", 15, R(14, tall - 62, 222, 48), CloseEverything));
             return;
         }
-        if (update != null) side.Controls.Add(new FlatButton(updating ? "Updating\u2026" : "Update to " + update.Version, 15, R(14, tall - 98, 222, 40), InstallUpdate) { Face = Look.Blue, Ink = Look.Ink });
+        // Always here, on every screen, so it's easy to find.
+        if (update == null) side.Controls.Add(new FlatButton(checkSays, 15, R(14, tall - 92, 222, 37), () => CheckForUpdate(true)) { AlignLeft = true, Face = Color.Transparent, Note = Updater.Current.ToString() });
+        else side.Controls.Add(new FlatButton(updating ? "Updating\u2026" : "Update to " + update.Version, 15, R(14, tall - 98, 222, 40), InstallUpdate) { Face = Look.Blue, Ink = Look.Ink });
         side.Controls.Add(new FlatButton("Settings", 16, R(14, tall - 51, 222, 37), () => { settingsOpen = true; note = error = ""; changing = -1; Render(); }) { AlignLeft = true, Face = settingsOpen ? Look.Raised : Color.Transparent });
     }
 
@@ -412,7 +417,6 @@ class MainForm : Form
         box.TextChanged += (s, e) => { draft = box.Text; example.Visible = box.Text == ""; wrong.Text = error = ""; };
         box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveGame(box.Text); } };
 
-        if (!first)
         {
             main.Controls.Add(new Panel { BackColor = Look.Line, Bounds = new Rectangle(Look.S(40), Look.S(268), Look.S(630), 1) });
             main.Controls.Add(Look.Words("Version " + Updater.Current, 16, true, Look.Text, R(38, 286, 380, 26)));
@@ -827,14 +831,14 @@ class MainForm : Form
 
     void CheckForUpdate(bool asked)
     {
-        if (asked) { updateNote = "Checking\u2026"; Render(); }
+        if (asked) { updateNote = checkSays = "Checking\u2026"; Render(); }
         ThreadPool.QueueUserWorkItem(_ =>
         {
             Updater.Release found = null;
-            string say = "You have the newest version.";
+            string say = "You have the newest version.", brief = "Up to date";
             try { found = Updater.Check(); if (found != null) say = "Version " + found.Version + " is ready."; }
-            catch (Exception) { say = "Couldn\u2019t check. Try again when you\u2019re online."; }
-            try { BeginInvoke((Action)(() => { update = found; if (asked || found != null) { updateNote = say; Render(); } })); }
+            catch (Exception) { say = "Couldn\u2019t check. Try again when you\u2019re online."; brief = "Couldn\u2019t check"; }
+            try { BeginInvoke((Action)(() => { update = found; if (asked || found != null) { updateNote = say; checkSays = brief; Render(); } })); }
             catch (InvalidOperationException) { }
         });
     }

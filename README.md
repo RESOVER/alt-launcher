@@ -23,8 +23,9 @@ between your normal desktop and your games.
 
 ## Updates
 
-The app checks for a new version when it opens and shows an **Update** button.
-You can also check in **Settings**.
+**Check for updates** is at the bottom left, above **Settings**. The app also
+checks when it opens and every hour. The button turns blue when there's a new
+version.
 
 ## Privacy
 

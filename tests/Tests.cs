@@ -127,6 +127,14 @@ static class Tests
         var store = Store.Load();
         var f = new MainForm(store);
         f.Show(); Shot(f, "1-first");
+        // The update button is on the very first screen, and changes when there's something new.
+        Same(Find(f, "Check for updates").Note, Updater.Current.ToString());
+        var offline = Web.Get; string newest = Updater.Current + " " + new string('a', 64);
+        Web.Get = url => Encoding.ASCII.GetBytes(newest);
+        Click(f, "Check for updates"); Same(Until(5, () => Find(f, "Up to date") != null), true);
+        newest = "99.0.0 " + new string('a', 64); Click(f, "Up to date"); Same(Until(5, () => Find(f, "Update to 99.0.0") != null), true); Shot(f, "1b-update-ready");
+        newest = Updater.Current + " " + new string('a', 64); typeof(MainForm).GetMethod("CheckForUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(f, new object[] { true });
+        Same(Until(5, () => Find(f, "Up to date") != null), true); Web.Get = offline;
         Has(f, "Paste Game Link"); Click(f, "Save and continue"); Has(f, "Paste a roblox.com game link");
         var box = All(f).OfType<TextBox>().First(); box.Text = "https://www.roblox.com/games/123/Plaza"; Click(f, "Save and continue");
         Same(store.Game, "https://www.roblox.com/games/123"); Has(f, "Account 1"); Has(f, "Not signed in"); Same(Find(f, "Accounts 1\u20135").Note, "Login required");
