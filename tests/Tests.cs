@@ -45,7 +45,7 @@ static class Tests
         {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Store.Folder = Path.Combine(Path.GetTempPath(), "alt launcher test " + Guid.NewGuid().ToString("N"));
-            if (args.Contains("windows")) RealWindows(); else { Links(); Saving(); Updating(); Screens(); }
+            if (args.Contains("windows")) RealWindows(); else if (args.Contains("update")) RealUpdate(); else { Links(); Saving(); Updating(); Screens(); }
             Console.WriteLine("ALL OK");
             return 0;
         }
@@ -164,6 +164,26 @@ static class Tests
         f.Close(); Same(Store.Load().Accounts.Count, 13);
         Web.Get = real;
         Directory.Delete(Store.Folder, true);
+    }
+
+    // Downloads the newest release and swaps it in for this very program while it runs.
+    static void RealUpdate()
+    {
+        Same(Updater.Check() == null || Updater.Check().Version > Updater.Current, true);
+        var text = Encoding.ASCII.GetString(Web.Get("https://github.com/" + Updater.Repo + "/releases/latest/download/version.txt")).Trim().Split(' ');
+        string me = Application.ExecutablePath;
+        long before = new FileInfo(me).Length;
+        Updater.Install(new Updater.Release { Version = new Version(text[0]), Hash = text[1] }, me);
+        Same(File.Exists(me + ".old"), true); Same(new FileInfo(me + ".old").Length, before);
+        var now = System.Reflection.AssemblyName.GetAssemblyName(me);
+        Same(now.Name, "AltLauncher"); Same(now.Version.ToString(3), text[0]);
+        using (var app = Process.Start(new ProcessStartInfo(me) { UseShellExecute = false }))
+        {
+            Same(Until(20, () => { app.Refresh(); return app.HasExited || app.MainWindowTitle == "Alt Launcher"; }), true);
+            Same(app.HasExited, false);
+            Console.WriteLine("Updated to " + text[0] + " and it opened.");
+            app.CloseMainWindow(); app.WaitForExit(5000);
+        }
     }
 
     static void RealWindows()

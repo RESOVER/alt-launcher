@@ -57,3 +57,10 @@ jobs:
           if ($LASTEXITCODE -eq 0) { Write-Host "$tag is already released."; exit 0 }
           gh release create $tag release/AltLauncher.exe release/version.txt --title "Alt Launcher $tag" --generate-notes --target $env:GITHUB_SHA
           exit $LASTEXITCODE
+      - name: Test the update button's download
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse out/tests out/update
+          out/update/Tests.exe update
+          exit $LASTEXITCODE
