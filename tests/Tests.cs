@@ -57,10 +57,10 @@ static class Tests
         string u;
         foreach (var pair in new[] {
             "123|https://www.roblox.com/games/123", "roblox.com/games/5/Name?x=1|https://www.roblox.com/games/5",
-            "https://www.roblox.com/de/games/7/a?privateServerLinkCode=9_a|https://www.roblox.com/games/7/game?privateServerLinkCode=9_a",
-            "https://www.roblox.com/share?code=ab&type=Server|https://www.roblox.com/share?code=ab&type=Server" })
+            "https://www.roblox.com/de/games/7/a?privateServerLinkCode=9_a|https://www.roblox.com/games/7" })
         { var p = pair.Split('|'); Same(GameLink.TryParse(p[0], out u), true); Same(u, p[1]); }
-        foreach (var bad in new[] { "", "https://evil.com/games/1", "https://roblox.com@evil.com/games/1", "javascript:alert(1)", "file:///c:/x", "https://www.roblox.com/home", "1\" --x", "https://www.roblox.com/games/1x" })
+        Same(GameLink.JoinsByItself("https://www.roblox.com/share?code=ab&type=Server"), true); Same(GameLink.JoinsByItself("roblox.com/games/5"), false);
+        foreach (var bad in new[] { "", "https://www.roblox.com/share?code=ab&type=Server", "https://notroblox.com/games/1", "https://www.roblox.com.evil.com/games/1", "https://evil.com/games/1", "https://roblox.com@evil.com/games/1", "javascript:alert(1)", "file:///c:/x", "https://www.roblox.com/home", "1\" --x", "https://www.roblox.com/games/1x" })
             Same(GameLink.TryParse(bad, out u), false);
 
         Same(Address.Read("roblox.com/users/42/profile", out u), Page.OwnProfile); Same(u, "42");
@@ -136,6 +136,7 @@ static class Tests
         newest = Updater.Current + " " + new string('a', 64); typeof(MainForm).GetMethod("CheckForUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(f, new object[] { true });
         Same(Until(5, () => Find(f, "Up to date") != null), true); Web.Get = offline;
         Has(f, "Paste Game Link"); Click(f, "Save and continue"); Has(f, "Paste a roblox.com game link");
+        All(f).OfType<TextBox>().First().Text = "https://www.roblox.com/share?code=ab&type=Server"; Click(f, "Save and continue"); Has(f, "joins a server by itself"); Shot(f, "1c-joins"); Same(store.Game, "");
         var box = All(f).OfType<TextBox>().First(); box.Text = "https://www.roblox.com/games/123/Plaza"; Click(f, "Save and continue");
         Same(store.Game, "https://www.roblox.com/games/123"); Has(f, "Account 1"); Has(f, "Not signed in"); Same(Find(f, "Accounts 1\u20135").Note, "Login required");
 

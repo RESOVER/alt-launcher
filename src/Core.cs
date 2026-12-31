@@ -30,6 +30,7 @@ class Store
 {
     public const int Most = 50;
     public string Game = "";
+    public bool LostShareLink;   // An older version saved a link that joins by itself.
     public List<Account> Accounts = new List<Account>();
     int nextId = 1;
 
@@ -69,6 +70,7 @@ class Store
                 string key = line.Substring(0, at), value = line.Substring(at + 1), url;
                 int n;
                 if (key == "game" && GameLink.TryParse(value, out url)) s.Game = url;
+                else if (key == "game" && GameLink.JoinsByItself(value)) s.LostShareLink = true;
                 else if (key == "next" && int.TryParse(value, out n)) s.nextId = Math.Max(s.nextId, n);
                 else if (key == "account")
                 {
@@ -98,40 +100,23 @@ class Store
 
 static class GameLink
 {
-    // Accepts a place ID or a roblox.com game or private server link. The link
-    // is rebuilt from its checked parts, so nothing else can reach Chrome.
+    // Accepts a place ID or a roblox.com game link and gives back the game's
+    // plain page. Private server links join by themselves as soon as they
+    // open, so the private part is dropped: nothing joins until you click.
+    // The link is rebuilt from its number, so nothing else can reach Chrome.
     public static bool TryParse(string text, out string url)
     {
         url = "";
-        text = (text ?? "").Trim();
-        if (Regex.IsMatch(text, @"^[0-9]{1,20}$")) { url = "https://www.roblox.com/games/" + text; return true; }
-        if (text != "" && !text.Contains("://")) text = "https://" + text;
-        Uri uri;
-        if (!Uri.TryCreate(text, UriKind.Absolute, out uri)) return false;
-        string host = uri.Host.ToLowerInvariant();
-        if ((uri.Scheme != "https" && uri.Scheme != "http") || uri.UserInfo != "" ||
-            (host != "roblox.com" && host != "www.roblox.com")) return false;
-
-        var place = Regex.Match(uri.AbsolutePath, @"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?games/([0-9]{1,20})(?:/|$)", RegexOptions.IgnoreCase);
-        string code = Query(uri, "privateServerLinkCode"), share = Query(uri, "code");
-        if (place.Success)
-        {
-            url = "https://www.roblox.com/games/" + place.Groups[1].Value;
-            if (code != "") url += "/game?privateServerLinkCode=" + code;
-            return true;
-        }
-        if (Regex.IsMatch(uri.AbsolutePath, "^/share(-links)?/?$") && share != "" && Query(uri, "type").ToLowerInvariant() == "server")
-        {
-            url = "https://www.roblox.com/share?code=" + share + "&type=Server";
-            return true;
-        }
-        return false;
+        var m = Regex.Match((text ?? "").Trim(), @"^(?:(?:https?://)?(?:www\.)?roblox\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?games/)?([0-9]{1,20})(?:[/?#].*)?$", RegexOptions.IgnoreCase);
+        if (!m.Success) return false;
+        url = "https://www.roblox.com/games/" + m.Groups[1].Value;
+        return true;
     }
 
-    static string Query(Uri uri, string name)
+    // These hold no game number, so there's no plain page to open instead.
+    public static bool JoinsByItself(string text)
     {
-        var m = Regex.Match(uri.Query, "[?&]" + name + "=([A-Za-z0-9_-]{1,200})(?:&|$)", RegexOptions.IgnoreCase);
-        return m.Success ? m.Groups[1].Value : "";
+        return Regex.IsMatch((text ?? "").Trim(), @"^(?:https?://)?(?:www\.)?roblox\.com/share(?:-links)?/?\?", RegexOptions.IgnoreCase);
     }
 }
 

@@ -15,7 +15,8 @@ time, because the app isn't signed by a known company.
    closes by itself, and the account's name appears. **Mass login** opens the
    next account after each one, so you only do the logins.
 3. Click **Launch**. Signed-in accounts open side by side on a separate
-   desktop. Click **Play in browser** in each window.
+   desktop. Click **Play** or **Play in browser** in each window. Roblox shows
+   **Play in browser** only on accounts and PCs it has turned it on for.
 4. **Close everything** shuts those windows and takes you back.
 
 Shift-click picks several groups. **Ctrl + Windows + Left** and **Right** move

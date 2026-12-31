@@ -180,6 +180,7 @@ class Session
 class MainForm : Form
 {
     const int W = 960, H = 600, SideWidth = 250;
+    const string JoinsMessage = "That link joins a server by itself. Open the game on Roblox and copy its page link.";
     readonly Store store;
     readonly Dictionary<int, Session> sessions = new Dictionary<int, Session>();
     readonly Timer watch = new Timer { Interval = 1300 };
@@ -211,6 +212,7 @@ class MainForm : Form
         ClientSize = new Size(Look.S(W), Look.S(H));
         inner = ClientSize;
         settingsOpen = store.Game == "";
+        if (store.LostShareLink) error = JoinsMessage;
         if (Native.IsWindows) try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
         watch.Tick += (s, e) => LookAtChrome();
         Render();
@@ -467,7 +469,7 @@ class MainForm : Form
     {
         string url;
         draft = text;
-        if (!GameLink.TryParse(text, out url)) { error = "Paste a roblox.com game link to continue."; Render(); return; }
+        if (!GameLink.TryParse(text, out url)) { error = GameLink.JoinsByItself(text) ? JoinsMessage : "Paste a roblox.com game link to continue."; Render(); return; }
         store.Game = url;
         store.Save();
         draft = null; error = ""; settingsOpen = false; note = "Game saved.";
