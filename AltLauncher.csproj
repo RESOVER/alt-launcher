@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>AltLauncher</AssemblyName>
+    <Product>Alt Launcher</Product>
+    <AssemblyTitle>Alt Launcher</AssemblyTitle>
+    <ApplicationIcon>src/app.ico</ApplicationIcon>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DebugType>none</DebugType>
+    <!-- dotnet build -p:Tests=true makes the test program instead. -->
+    <OutputType Condition="'$(Tests)' == 'true'">Exe</OutputType>
+    <AssemblyName Condition="'$(Tests)' == 'true'">Tests</AssemblyName>
+    <StartupObject Condition="'$(Tests)' == 'true'">Tests</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/*.cs" />
+    <Compile Include="tests/*.cs" Condition="'$(Tests)' == 'true'" />
+    <Reference Include="System.Management" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+</Project>
