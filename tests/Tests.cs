@@ -167,6 +167,9 @@ static class Tests
         for (int i = 0; i < 12; i++) store.Accounts[i].SignedIn = true;
         Directory.CreateDirectory(Store.Profile(13));
         Shot(f, "6-many");
+        // No question asked for an account that was never logged in.
+        f.Learn(showing); Click(f, "Add account"); Same(store.Accounts.Count, 14); Same(Find(f, "Change, Account 14"), null);
+        Click(f, "Remove, Account 14"); Same(store.Accounts.Count, 13); Has(f, "Account 14 was removed");
         // The compact strip.
         typeof(MainForm).GetMethod("Reshape", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(f, new object[] { true }); Shot(f, "7-strip");
         Click(f, "Show accounts"); Has(f, "Account 13");
@@ -213,7 +216,7 @@ static class Tests
         Console.WriteLine("Side: " + string.Join(" / ", All(f).OfType<FlatButton>().Select(b => b.Text + " " + b.Note).ToArray()));
         Same(last.All(w => w.Address != ""), true);
         Click(f, "Close everything");
-        Same(Until(20, () => Find(f, "Change, ") != null && Find(f, "Close everything") == null), true);
+        Same(Until(20, () => Find(f, "Log in, ") != null && Find(f, "Close everything") == null), true);
         Pump(1500); Shot(f, "win-3");
         Same(look().Count, 0); Same(Desktops.Of(f.Handle), home);
         Console.WriteLine("Back on the first desktop: " + Desktops.OnCurrent(f.Handle));

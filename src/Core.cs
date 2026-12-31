@@ -287,7 +287,7 @@ static class Web
 static class Updater
 {
     public const string Repo = "RESOVER/alt-launcher";
-    const string Latest = "https://github.com/" + Repo + "/releases/latest/download/";
+    const string Releases = "https://github.com/" + Repo + "/releases/";
     public static readonly Version Current = Tidy(Assembly.GetExecutingAssembly().GetName().Version);
 
     static Version Tidy(Version v) { return new Version(v.Major, v.Minor, Math.Max(0, v.Build)); }
@@ -297,7 +297,7 @@ static class Updater
     // version.txt holds the newest version and the SHA-256 of its app file.
     public static Release Check()
     {
-        var m = Regex.Match(Encoding.ASCII.GetString(Web.Get(Latest + "version.txt")), @"^\s*([0-9]+\.[0-9]+\.[0-9]+)\s+([0-9a-fA-F]{64})\s*$");
+        var m = Regex.Match(Encoding.ASCII.GetString(Web.Get(Releases + "latest/download/version.txt")), @"^\s*([0-9]+\.[0-9]+\.[0-9]+)\s+([0-9a-fA-F]{64})\s*$");
         if (!m.Success) throw new InvalidDataException("The update information couldn't be read.");
         var release = new Release { Version = new Version(m.Groups[1].Value), Hash = m.Groups[2].Value.ToLowerInvariant() };
         return release.Version > Current ? release : null;
@@ -307,7 +307,8 @@ static class Updater
     // renamed, so the old one steps aside and is deleted at the next start.
     public static void Install(Release release, string exe)
     {
-        var bytes = Web.Get(Latest + "AltLauncher.exe");
+        // By its number, because "latest" can lag behind for a while after a release.
+        var bytes = Web.Get(Releases + "download/v" + release.Version + "/AltLauncher.exe");
         using (var sha = SHA256.Create())
             if (BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant() != release.Hash)
                 throw new InvalidDataException("The download was damaged. Nothing was changed.");

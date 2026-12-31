@@ -362,7 +362,9 @@ class MainForm : Form
         }
         main.Controls.Add(new Status(waiting ? "Waiting for sign-in" : a.SignedIn ? "Signed in" : "Not signed in", waiting ? Look.Dim : a.SignedIn ? Look.Green : Look.Red, R(298, y + 1, 176, 60)));
         Add(main, a.SignedIn ? "Open" : "Log in", name, R(490, y + 9, 85, 44), () => { if (a.SignedIn) Launch(new List<Account> { a }); else LogIn(a, false); });
-        Add(main, "Change", name, R(585, y + 9, 85, 44), () => { changing = a.Id; note = ""; Render(); });
+        // With no login there's nothing to switch, and nothing to lose by removing it.
+        if (a.SignedIn) Add(main, "Change", name, R(585, y + 9, 85, 44), () => { changing = a.Id; note = ""; Render(); });
+        else Add(main, "Remove", name, R(585, y + 9, 85, 44), () => Remove(a));
     }
 
     static void Add(Panel main, string text, string about, Rectangle r, Action click)
@@ -507,7 +509,7 @@ class MainForm : Form
     void Remove(Account a)
     {
         if (store.Accounts.Count == 1) { changing = -1; note = "Keep at least one account."; Render(); return; }
-        if (MessageBox.Show(this, "Remove " + store.NameOf(a) + " from this PC? Its login is deleted here. The Roblox account isn\u2019t affected.", "Remove account", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+        if (a.SignedIn && MessageBox.Show(this, "Remove " + store.NameOf(a) + " from this PC? Its login is deleted here. The Roblox account isn\u2019t affected.", "Remove account", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
         ForgetLogin(a, () =>
         {
             string name = store.NameOf(a);
