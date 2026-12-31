@@ -12,7 +12,8 @@ time, because the app isn't signed by a known company.
 
 1. Paste your game link and click **Save and continue**.
 2. Click **Log in** next to each account and sign in on Roblox. The window
-   closes by itself, and the account's name appears.
+   closes by itself, and the account's name appears. **Mass login** opens the
+   next account after each one, so you only do the logins.
 3. Click **Launch**. Signed-in accounts open side by side on a separate
    desktop. Click **Play in browser** in each window.
 4. **Close everything** shuts those windows and takes you back.

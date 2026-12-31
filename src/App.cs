@@ -187,6 +187,11 @@ class MainForm : Form
     List<int> picked = new List<int> { 0 };
     int anchor, changing = -1;
     string note = "", error = "", draft;
+    // Mass login: several accounts, one after another. You do each login.
+    List<int> queue;
+    int current, queueTotal;
+    bool skipping;
+    List<ChromeWindow> latest = new List<ChromeWindow>();
     Guid home;
     Size inner;   // Kept here because Windows reports a size of zero while minimized.
     Updater.Release update;
@@ -284,7 +289,7 @@ class MainForm : Form
         {
             if (closing) { side.Controls.Add(Look.Words("Closing\u2026", 18, true, Look.Text, R(25, tall - 60, 200, 34))); return; }
             if (note != "") side.Controls.Add(Look.Words(note, 14, false, Look.Dim, R(22, tall - 256, 212, 80), ContentAlignment.BottomLeft));
-            side.Controls.Add(LaunchButton(R(14, tall - 166, 222, 50)));
+            side.Controls.Add(queue != null ? new FlatButton("Stop", 18, R(14, tall - 166, 222, 50), StopQueue) : LaunchButton(R(14, tall - 166, 222, 50)));
             side.Controls.Add(new FlatButton("Show accounts", 15, R(14, tall - 110, 222, 42), () => Reshape(false)));
             side.Controls.Add(new FlatButton("Close everything", 15, R(14, tall - 62, 222, 48), CloseEverything));
             return;
@@ -301,12 +306,12 @@ class MainForm : Form
         var chosen = Chosen();
         var go = Launchable();
         string text = go.Count > 0 ? "Launch " + (go.Count == chosen.Count && go.Count > 1 ? "all " : "") + go.Count
-            : chosen.Any(a => a.SignedIn) ? "Already open" : "Log in";
+            : chosen.Any(a => a.SignedIn) ? "Already open" : chosen.Count > 1 ? "Mass login (" + chosen.Count + ")" : "Log in";
         if (chosen.Count == 1 && go.Count == 1) text = "Launch";
         return new FlatButton(text, 18, r, () =>
         {
             if (go.Count > 0) Launch(go);
-            else if (!chosen.Any(a => a.SignedIn)) LogIn(chosen[0], false);
+            else if (!chosen.Any(a => a.SignedIn)) MassLogin(chosen);
             else { note = "These accounts are already open."; Render(); }
         }) { Face = Look.Blue, Ink = Look.Ink };
     }
@@ -336,13 +341,23 @@ class MainForm : Form
             : missing > 0 ? (missing == 1 ? "1 account needs login, so it won\u2019t open." : missing + " accounts need login, so they won\u2019t open.")
             : chosen.Count > 5 ? chosen.Count + " windows at once can slow a PC down."
             : away ? "Opens next to the games you have open." : "Opens on a separate desktop, with this app next to it.";
+        if (queue != null) foot = "The next account opens by itself after each login.";
         main.Controls.Add(Look.Words(foot, 15, false, Look.Dim, R(38, 468, 632, 26)));
-        if (away)
+        float left = 40, room = away ? 442 : 680;
+        if (away) main.Controls.Add(new FlatButton("Close everything", 16, R(452, 504, 218, 56), CloseEverything));
+        if (queue != null)
         {
-            main.Controls.Add(LaunchButton(R(40, 504, 390, 56)));
-            main.Controls.Add(new FlatButton("Close everything", 16, R(442, 504, 228, 56), CloseEverything));
+            main.Controls.Add(new FlatButton("Skip this one", 16, R(left, 504, (room - left) / 2 - 10, 56), SkipInQueue));
+            main.Controls.Add(new FlatButton("Stop", 16, R(left + (room - left) / 2, 504, (room - left) / 2 - 10, 56), StopQueue));
+            return;
         }
-        else main.Controls.Add(LaunchButton(R(40, 504, 630, 56)));
+        if (ready > 0 && missing > 1)
+        {
+            float w = away ? 170 : 230;
+            main.Controls.Add(new FlatButton("Mass login (" + missing + ")", 16, R(room - 10 - w, 504, w, 56), () => MassLogin(chosen)));
+            room -= w + 10;
+        }
+        main.Controls.Add(LaunchButton(R(left, 504, room - left - 10, 56)));
     }
 
     void DrawAccount(Panel main, Account a, float y)
@@ -472,6 +487,61 @@ class MainForm : Form
         note = "Log in to Roblox in the Chrome window. It closes by itself once you\u2019re in.";
         TryOpen(exe, a, Chrome.WhoAmI);
         Render();
+    }
+
+    void MassLogin(List<Account> accounts)
+    {
+        var need = accounts.Where(a => !a.SignedIn && !sessions.ContainsKey(a.Id)).Select(a => a.Id).ToList();
+        if (need.Count == 0) { note = "Log in inside the Chrome windows that are already open."; Render(); return; }
+        if (need.Count == 1) { LogIn(store.Accounts.First(a => a.Id == need[0]), false); return; }
+        queue = need; queueTotal = need.Count; current = 0;
+        NextInQueue();
+    }
+
+    void NextInQueue()
+    {
+        if (queue == null || closing) return;
+        skipping = false;
+        while (queue.Count > 0)
+        {
+            var a = store.Accounts.FirstOrDefault(x => x.Id == queue[0]);
+            queue.RemoveAt(0);
+            if (a == null || a.SignedIn || sessions.ContainsKey(a.Id)) continue;
+            current = a.Id;
+            LogIn(a, false);
+            if (!sessions.ContainsKey(a.Id)) { queue = null; current = 0; Render(); return; }   // Chrome didn't open.
+            note = "Log in to " + store.NameOf(a) + " in the Chrome window (" + (queueTotal - queue.Count) + " of " + queueTotal + ").";
+            Render();
+            return;
+        }
+        queue = null; current = 0;
+        int left = store.Accounts.Count(a => !a.SignedIn);
+        note = left == 0 ? "All accounts are signed in." : "Finished. " + left + (left == 1 ? " account still needs" : " accounts still need") + " login.";
+        Render();
+        if (Native.IsWindows) { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Native.Focus(Handle); }
+    }
+
+    void SkipInQueue()
+    {
+        var open = latest.Where(w => w.AccountId == current).ToList();
+        if (open.Count == 0) { note = "Wait for the Chrome window to open, then skip."; Render(); return; }
+        skipping = true;
+        if (Native.IsWindows) foreach (var w in open) Native.AskToClose(w.Handle);
+    }
+
+    void StopQueue()
+    {
+        queue = null; current = 0;
+        note = "Stopped. You can carry on whenever you like.";
+        Render();
+    }
+
+    // The window for the current login has closed.
+    void QueueWindowClosed()
+    {
+        var a = store.Accounts.FirstOrDefault(x => x.Id == current);
+        if (skipping || (a != null && a.SignedIn)) After(500, NextInQueue);
+        else StopQueue();   // You closed it yourself, so don't open another one.
     }
 
     void TryOpen(string exe, Account a, string url)
@@ -608,7 +678,8 @@ class MainForm : Form
 
     public void Learn(List<ChromeWindow> now)
     {
-        bool changed = false;
+        latest = now;
+        bool changed = false, queueClosed = false;
         var seen = new HashSet<int>();
         foreach (var w in now)
         {
@@ -638,6 +709,7 @@ class MainForm : Form
                     After(1500, () =>
                     {
                         if (Native.IsWindows) Native.AskToClose(handle);
+                        if (queue != null) return;   // The next login window is about to open.
                         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
                         Native.Focus(Handle);
                     });
@@ -649,7 +721,8 @@ class MainForm : Form
         }
         Arrange(now);
         foreach (int id in sessions.Keys.ToList())
-            if (!seen.Contains(id) && (sessions[id].SawWindow || (DateTime.UtcNow - sessions[id].Started).TotalSeconds > 40)) { sessions.Remove(id); changed = true; }
+            if (!seen.Contains(id) && (sessions[id].SawWindow || (DateTime.UtcNow - sessions[id].Started).TotalSeconds > 40)) { sessions.Remove(id); changed = true; queueClosed |= queue != null && id == current; }
+        if (queueClosed) QueueWindowClosed();
         if (changed && !(settingsOpen && !compact)) Render();
     }
 
@@ -696,6 +769,7 @@ class MainForm : Form
     {
         if (closing || moving) return;
         closing = true;
+        queue = null; current = 0;
         Render();
         ThreadPool.QueueUserWorkItem(_ =>
         {

@@ -170,6 +170,19 @@ static class Tests
         // No question asked for an account that was never logged in.
         f.Learn(showing); Click(f, "Add account"); Same(store.Accounts.Count, 14); Same(Find(f, "Change, Account 14"), null);
         Click(f, "Remove, Account 14"); Same(store.Accounts.Count, 13); Has(f, "Account 14 was removed");
+        // Mass login: one window at a time, the next one after each login.
+        foreach (int i in new[] { 5, 6, 7 }) { store.Accounts[i].SignedIn = false; store.Accounts[i].Name = ""; }
+        Click(f, "Accounts 6"); Shot(f, "8-mass-login"); opened.Clear(); Click(f, "Mass login (3)"); Same(opened.Count, 1); Has(f, "Account 6 in the Chrome window (1 of 3)");
+        showing.Add(new ChromeWindow { AccountId = 6, Address = "roblox.com/login" }); f.Learn(showing); Shot(f, "9-queue");
+        showing[0].Address = "roblox.com/users/42/profile"; f.Learn(showing); Same(opened.Count, 1);
+        showing.Clear(); f.Learn(showing); Pump(900); Same(opened.Count, 2); Same(opened[1].Contains("7\" "), true); Has(f, "(2 of 3)");
+        showing.Add(new ChromeWindow { AccountId = 7, Address = "roblox.com/login" }); f.Learn(showing); Click(f, "Skip this one"); showing.Clear(); f.Learn(showing); Pump(900); Same(opened.Count, 3); Has(f, "(3 of 3)");
+        showing.Add(new ChromeWindow { AccountId = 8, Address = "roblox.com/users/44/profile" }); f.Learn(showing); showing.Clear(); f.Learn(showing); Pump(900); Same(opened.Count, 3); Has(f, "Finished. ");
+        // Closing the window yourself stops it.
+        store.Accounts[7].SignedIn = false; Click(f, "Accounts 6"); opened.Clear(); Click(f, "Mass login (2)"); Same(opened.Count, 1);
+        showing.Add(new ChromeWindow { AccountId = 7, Address = "roblox.com/login" }); f.Learn(showing); showing.Clear(); f.Learn(showing); Pump(900); Same(opened.Count, 1); Has(f, "Stopped.");
+        for (int i = 0; i < 12; i++) store.Accounts[i].SignedIn = true;
+        Click(f, "Accounts 11");
         // The compact strip.
         typeof(MainForm).GetMethod("Reshape", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(f, new object[] { true }); Shot(f, "7-strip");
         Click(f, "Show accounts"); Has(f, "Account 13");
