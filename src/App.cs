@@ -188,6 +188,7 @@ class MainForm : Form
     int anchor, changing = -1;
     string note = "", error = "", draft;
     Guid home;
+    Size inner;   // Kept here because Windows reports a size of zero while minimized.
     Updater.Release update;
     string updateNote = "";
 
@@ -202,6 +203,7 @@ class MainForm : Form
         DoubleBuffered = true;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(Look.S(W), Look.S(H));
+        inner = ClientSize;
         settingsOpen = store.Game == "";
         if (Native.IsWindows) try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
         watch.Tick += (s, e) => LookAtChrome();
@@ -231,13 +233,13 @@ class MainForm : Form
         // Later, because one of these may be the button being clicked now.
         if (old.Length > 0) After(200, () => { foreach (var c in old) c.Dispose(); });
 
-        int tall = (int)Math.Round(ClientSize.Height / Look.Scale);
-        var side = new Panel { BackColor = Look.Side, Bounds = new Rectangle(0, 0, Look.S(SideWidth), ClientSize.Height) };
+        int tall = (int)Math.Round(inner.Height / Look.Scale);
+        var side = new Panel { BackColor = Look.Side, Bounds = new Rectangle(0, 0, Look.S(SideWidth), inner.Height) };
         DrawSide(side, tall);
         Controls.Add(side);
         if (!compact)
         {
-            var main = new Panel { BackColor = Look.Back, Bounds = new Rectangle(Look.S(SideWidth), 0, ClientSize.Width - Look.S(SideWidth), ClientSize.Height) };
+            var main = new Panel { BackColor = Look.Back, Bounds = new Rectangle(Look.S(SideWidth), 0, inner.Width - Look.S(SideWidth), inner.Height) };
             if (closing) DrawClosing(main); else if (settingsOpen) DrawSettings(main); else DrawAccounts(main);
             Controls.Add(main);
         }
@@ -559,6 +561,7 @@ class MainForm : Form
     void Reshape(bool small)
     {
         compact = small;
+        WindowState = FormWindowState.Normal;
         var area = Screen.FromControl(this).WorkingArea;
         if (small)
         {
@@ -571,6 +574,7 @@ class MainForm : Form
             ClientSize = new Size(Look.S(W), Look.S(H));
             Location = new Point(area.X + (area.Width - Width) / 2, area.Y + (area.Height - Height) / 2);
         }
+        inner = ClientSize;
         Render();
     }
 
@@ -625,7 +629,17 @@ class MainForm : Form
                 a.SignedIn = true;
                 store.Save();
                 if (page == Page.OwnProfile) FindName(a, id);
-                if (s.CloseAfter) { note = "Signed in."; var handle = w.Handle; After(1500, () => { if (Native.IsWindows) Native.AskToClose(handle); }); }
+                if (s.CloseAfter)
+                {
+                    note = "Signed in.";
+                    var handle = w.Handle;
+                    After(1500, () =>
+                    {
+                        if (Native.IsWindows) Native.AskToClose(handle);
+                        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                        Native.Focus(Handle);
+                    });
+                }
                 else { note = ""; GoOnToGame(a, s); }
             }
             // If Chrome's address can't be read, don't leave you stuck on the profile page.
