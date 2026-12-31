@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 static class Tests
 {
-    static string shots = Path.Combine(Path.GetTempPath(), "shots");
+    static string shots = Environment.GetEnvironmentVariable("SHOTS") ?? Path.Combine(Path.GetTempPath(), "shots");
 
     static void Same(object a, object b) { if (!Equals(a, b)) throw new Exception("Got <" + a + "> but wanted <" + b + ">"); }
     static void Pump(int ms) { var end = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(10); } }
@@ -117,6 +117,7 @@ static class Tests
 
     static void Screens()
     {
+        Desktops.Off = true;
         var opened = new List<string>();
         var real = Web.Get;
         Web.Get = url => { if (url.Contains("users.roblox.com")) return Encoding.UTF8.GetBytes("{\"name\":\"SunnyOtter\",\"id\":42}"); throw new Exception("offline"); };

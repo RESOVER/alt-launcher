@@ -12,6 +12,8 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      SHOTS: ${{ github.workspace }}/out/shots
     steps:
       - uses: actions/checkout@v4
       - name: Test
@@ -31,7 +33,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
-          path: ${{ runner.temp }}/../../**/shots/*.png
+          path: out/shots/*.png
           if-no-files-found: ignore
       - name: Build the app
         shell: pwsh

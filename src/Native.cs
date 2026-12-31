@@ -80,6 +80,7 @@ static class Desktops
 {
     static IVirtualDesktopManager manager;
     static bool tried;
+    public static bool Off;   // For tests that only look at the app itself.
 
     static IVirtualDesktopManager Manager
     {
@@ -93,7 +94,7 @@ static class Desktops
                         Type.GetTypeFromCLSID(new Guid("aa509086-5ca9-4c25-8f95-589d3c07b48a")));
                 }
                 catch (Exception) { }
-            return manager;
+            return Off ? null : manager;
         }
     }
 
