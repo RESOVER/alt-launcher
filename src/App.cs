@@ -461,6 +461,7 @@ class MainForm : Form
 
     void LogIn(Account a, bool thenGame)
     {
+        if (sessions.ContainsKey(a.Id)) { note = "Log in inside its Chrome window, which is already open."; Render(); return; }
         var exe = ChromeOrExplain();
         if (exe == null) return;
         sessions[a.Id] = new Session { OpenGame = thenGame, CloseAfter = !thenGame };

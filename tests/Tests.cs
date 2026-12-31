@@ -133,6 +133,7 @@ static class Tests
 
         // Logging in: the login page, then your own profile.
         Click(f, "Log in, Account 1"); Same(opened.Count, 1); Same(opened[0].EndsWith("\"https://www.roblox.com/users/profile\""), true);
+        Click(f, "Log in, Account 1"); Same(opened.Count, 1); Has(f, "already open");
         showing.Add(new ChromeWindow { AccountId = 1, Address = "roblox.com/login" }); f.Learn(showing); Has(f, "Waiting for sign-in"); Same(store.Accounts[0].SignedIn, false);
         showing[0].Address = "roblox.com/users/42/profile"; f.Learn(showing); Same(store.Accounts[0].SignedIn, true); Same(opened.Count, 1);
         Same(Until(5, () => store.Accounts[0].Name == "SunnyOtter"), true); Pump(100); Has(f, "SunnyOtter");
@@ -183,7 +184,7 @@ static class Tests
         Console.WriteLine("Side: " + string.Join(" / ", All(f).OfType<FlatButton>().Select(b => b.Text + " " + b.Note).ToArray()));
         Same(last.All(w => w.Address != ""), true);
         Click(f, "Close everything");
-        Same(Until(20, () => Find(f, "Launch") != null && Find(f, "Close everything") == null), true);
+        Same(Until(20, () => Find(f, "Change, ") != null && Find(f, "Close everything") == null), true);
         Pump(1500); Shot(f, "win-3");
         Same(look().Count, 0); Same(Desktops.Of(f.Handle), home);
         Console.WriteLine("Back on the first desktop: " + Desktops.OnCurrent(f.Handle));
