@@ -279,13 +279,32 @@ static class Updater
 
     public class Release { public Version Version; public string Hash; }
 
-    // version.txt holds the newest version and the SHA-256 of its app file.
     public static Release Check()
     {
-        var m = Regex.Match(Encoding.ASCII.GetString(Web.Get(Releases + "latest/download/version.txt")), @"^\s*([0-9]+\.[0-9]+\.[0-9]+)\s+([0-9a-fA-F]{64})\s*$");
+        var newest = Newest();
+        return newest.Version > Current ? newest : null;
+    }
+
+    // Asks GitHub's release list first, because it knows about a new version
+    // right away. The "latest" link can be a few minutes behind.
+    public static Release Newest()
+    {
+        try
+        {
+            var text = Encoding.UTF8.GetString(Web.Get("https://api.github.com/repos/" + Repo + "/releases/latest"));
+            var tag = Regex.Match(text, "\"tag_name\"\\s*:\\s*\"v([0-9]+\\.[0-9]+\\.[0-9]+)\"");
+            if (tag.Success) return Read(Releases + "download/v" + tag.Groups[1].Value + "/version.txt");
+        }
+        catch (WebException) { }   // It limits how often one network can ask. Use the link.
+        return Read(Releases + "latest/download/version.txt");
+    }
+
+    // version.txt holds a version and the SHA-256 of its app file.
+    static Release Read(string url)
+    {
+        var m = Regex.Match(Encoding.ASCII.GetString(Web.Get(url)), @"^\s*([0-9]+\.[0-9]+\.[0-9]+)\s+([0-9a-fA-F]{64})\s*$");
         if (!m.Success) throw new InvalidDataException("The update information couldn't be read.");
-        var release = new Release { Version = new Version(m.Groups[1].Value), Hash = m.Groups[2].Value.ToLowerInvariant() };
-        return release.Version > Current ? release : null;
+        return new Release { Version = new Version(m.Groups[1].Value), Hash = m.Groups[2].Value.ToLowerInvariant() };
     }
 
     // Puts the new app where this one is. Windows lets a running app be

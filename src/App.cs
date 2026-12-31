@@ -197,7 +197,7 @@ class MainForm : Form
     Size inner;   // Kept here because Windows reports a size of zero while minimized.
     Updater.Release update;
     string updateNote = "", checkSays = "Check for updates";
-    readonly Timer hourly = new Timer { Interval = 60 * 60 * 1000 };
+    readonly Timer recheck = new Timer { Interval = 10 * 60 * 1000 };
 
     public MainForm(Store store)
     {
@@ -225,8 +225,8 @@ class MainForm : Form
         base.OnShown(e);
         watch.Start();
         CheckForUpdate(false);
-        hourly.Tick += (s, a) => { if (update == null) CheckForUpdate(false); };
-        hourly.Start();
+        recheck.Tick += (s, a) => { if (update == null) CheckForUpdate(false); };
+        recheck.Start();
     }
 
     // ---------- drawing ----------
@@ -422,7 +422,7 @@ class MainForm : Form
         {
             main.Controls.Add(new Panel { BackColor = Look.Line, Bounds = new Rectangle(Look.S(40), Look.S(268), Look.S(630), 1) });
             main.Controls.Add(Look.Words("Version " + Updater.Current, 16, true, Look.Text, R(38, 286, 380, 26)));
-            main.Controls.Add(Look.Words(updateNote != "" ? updateNote : "Alt Launcher looks for updates when it opens.", 15, false, Look.Dim, R(38, 312, 440, 26)));
+            main.Controls.Add(Look.Words(updateNote != "" ? updateNote : "Checks when it opens and every 10 minutes.", 15, false, Look.Dim, R(38, 312, 440, 26)));
             main.Controls.Add(update == null
                 ? new FlatButton("Check for updates", 15, R(500, 288, 170, 44), () => CheckForUpdate(true))
                 : new FlatButton(updating ? "Updating\u2026" : "Update to " + update.Version, 15, R(500, 288, 170, 44), InstallUpdate) { Face = Look.Blue, Ink = Look.Ink });

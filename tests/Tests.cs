@@ -111,6 +111,12 @@ static class Tests
         Same(File.ReadAllText(exe), "a newer app");
         text = "0.0.1 " + hash; Same(Updater.Check(), null);
         text = "<html>"; try { Updater.Check(); Same("nonsense accepted", ""); } catch (InvalidDataException) { }
+        // The release list wins over the slower link, and the link is used if the list says no.
+        var asked = new List<string>();
+        Web.Get = url => { asked.Add(url); return Encoding.ASCII.GetBytes(url.Contains("api.github.com") ? "{\"tag_name\": \"v98.1.0\"}" : url.Contains("/v98.1.0/") ? "98.1.0 " + hash : "0.0.1 " + hash); };
+        Same(Updater.Check().Version, new Version(98, 1, 0)); Same(asked.Count, 2);
+        Web.Get = url => { if (url.Contains("api.github.com")) throw new System.Net.WebException("403"); return Encoding.ASCII.GetBytes("97.0.0 " + hash); };
+        Same(Updater.Check().Version, new Version(97, 0, 0));
         File.Delete(exe);
         Web.Get = real;
     }
@@ -203,19 +209,22 @@ static class Tests
     // Downloads the newest release and swaps it in for this very program while it runs.
     static void RealUpdate()
     {
-        Same(Updater.Check() == null || Updater.Check().Version > Updater.Current, true);
-        var text = Encoding.ASCII.GetString(Web.Get("https://github.com/" + Updater.Repo + "/releases/latest/download/version.txt")).Trim().Split(' ');
+        // The version just released has to be found within two minutes.
+        Updater.Release newest = null;
+        var clock = Stopwatch.StartNew();
+        Same(Until(120, () => { newest = Updater.Newest(); if (newest.Version >= Updater.Current) return true; Pump(5000); return false; }), true);
+        Console.WriteLine("Updated list found " + newest.Version + " after " + (int)clock.Elapsed.TotalSeconds + " seconds");
         string me = Application.ExecutablePath;
         long before = new FileInfo(me).Length;
-        Updater.Install(new Updater.Release { Version = new Version(text[0]), Hash = text[1] }, me);
+        Updater.Install(newest, me);
         Same(File.Exists(me + ".old"), true); Same(new FileInfo(me + ".old").Length, before);
         var now = System.Reflection.AssemblyName.GetAssemblyName(me);
-        Same(now.Name, "AltLauncher"); Same(now.Version.ToString(3), text[0]);
+        Same(now.Name, "AltLauncher"); Same(now.Version.ToString(3), newest.Version.ToString());
         using (var app = Process.Start(new ProcessStartInfo(me) { UseShellExecute = false }))
         {
             Same(Until(20, () => { app.Refresh(); return app.HasExited || app.MainWindowTitle == "Alt Launcher"; }), true);
             Same(app.HasExited, false);
-            Console.WriteLine("Updated to " + text[0] + " and it opened.");
+            Console.WriteLine("Updated to " + newest.Version + " and it opened.");
             app.CloseMainWindow(); app.WaitForExit(5000);
         }
     }
