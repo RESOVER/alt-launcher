@@ -138,6 +138,15 @@ static class Tests
         showing[0].Address = "roblox.com/users/42/profile"; f.Learn(showing); Same(store.Accounts[0].SignedIn, true); Same(opened.Count, 1);
         Same(Until(5, () => store.Accounts[0].Name == "SunnyOtter"), true); Pump(100); Has(f, "SunnyOtter");
         showing.Clear(); f.Learn(showing);
+
+        // Something changes while the app is minimized, as it can during a login.
+        f.WindowState = FormWindowState.Minimized; Pump(300);
+        showing.Add(new ChromeWindow { AccountId = 1, Address = "roblox.com/users/42/profile" }); f.Learn(showing); Pump(100);
+        showing.Clear(); f.Learn(showing); Pump(100);
+        f.WindowState = FormWindowState.Normal; Pump(300);
+        foreach (Control c in f.Controls) if (c.Width < 100 || c.Height < 400) throw new Exception("Blank after minimizing: " + c.Bounds);
+        Has(f, "SunnyOtter"); Shot(f, "2b-after-minimizing");
+
         for (int i = 1; i < 3; i++) { store.Accounts[i].SignedIn = true; store.Accounts[i].Name = i == 1 ? "PixelMango" : "KiwiDune"; }
         Click(f, "Settings"); Shot(f, "2-settings"); Click(f, "Accounts 1"); Shot(f, "3-some"); Has(f, "2 accounts need login");
 
